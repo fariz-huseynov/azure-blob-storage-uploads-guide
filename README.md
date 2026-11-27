@@ -30,6 +30,7 @@ dotnet run --project src/Files.Api    # http://localhost:5080
 | 02 | Register `BlobServiceClient` with `AddAzureClients`, create the container and list blobs | [Connect to Blob Storage](docs/guide/02-connect-to-blob-storage.md) |
 | 03 | Accept multipart uploads, validate size and type, and stream them into a blob | [Upload files](docs/guide/03-upload-files.md) |
 | 04 | Stream blobs back with range requests and ETags, and delete them | [Download and delete files](docs/guide/04-download-and-delete-files.md) |
+| 05 | Issue a short-lived, write-only SAS URL so clients upload straight to Blob Storage | [Upload directly with a SAS URL](docs/guide/05-upload-with-sas-url.md) |
 
 Check out any step with `git checkout step-01`.
 

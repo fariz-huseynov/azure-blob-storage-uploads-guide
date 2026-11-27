@@ -1,6 +1,7 @@
 using Azure;
 using Azure.Storage.Blobs;
 using Azure.Storage.Blobs.Models;
+using Files.Api.UploadUrls;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.Extensions.Options;
 using Microsoft.Net.Http.Headers;
@@ -19,6 +20,8 @@ public static class FileEndpoints
         // cross-site request forgery risk. Keep antiforgery on if a browser form
         // posts here with cookie authentication.
         files.MapPost("/", UploadFile).DisableAntiforgery();
+
+        files.MapPost("/upload-url", UploadUrlEndpoint.CreateUploadUrl);
 
         files.MapGet("/{id:guid}", DownloadFile);
         files.MapDelete("/{id:guid}", DeleteFile);
@@ -64,14 +67,9 @@ public static class FileEndpoints
                 $"The file is {file.Length} bytes; the limit is {limits.MaxBytes} bytes.");
         }
 
-        // The declared type comes from the client. It is a filter, not proof of what the bytes are.
-        var contentType = MediaTypeHeaderValue.TryParse(file.ContentType, out var parsed)
-            ? parsed.MediaType.Value
-            : null;
-        if (contentType is null || !limits.AllowedContentTypes.Contains(contentType, StringComparer.OrdinalIgnoreCase))
+        if (limits.AllowedMediaType(file.ContentType) is not { } contentType)
         {
-            return Problem(StatusCodes.Status415UnsupportedMediaType, "Unsupported file type",
-                $"Allowed types: {string.Join(", ", limits.AllowedContentTypes)}.");
+            return UnsupportedType(limits);
         }
 
         var id = Guid.CreateVersion7();
@@ -138,6 +136,10 @@ public static class FileEndpoints
         return deleted.Value ? TypedResults.NoContent() : TypedResults.NotFound();
     }
 
-    private static ProblemHttpResult Problem(int status, string title, string detail) =>
+    internal static ProblemHttpResult UnsupportedType(UploadOptions limits) =>
+        Problem(StatusCodes.Status415UnsupportedMediaType, "Unsupported file type",
+            $"Allowed types: {string.Join(", ", limits.AllowedContentTypes)}.");
+
+    internal static ProblemHttpResult Problem(int status, string title, string detail) =>
         TypedResults.Problem(statusCode: status, title: title, detail: detail);
 }

@@ -1,6 +1,7 @@
 using Azure.Storage.Blobs;
 using Files.Api.Files;
 using Files.Api.Storage;
+using Files.Api.UploadUrls;
 using Microsoft.AspNetCore.Http.Features;
 using Microsoft.AspNetCore.Server.Kestrel.Core;
 using BadHttpRequestException = Microsoft.AspNetCore.Http.BadHttpRequestException;
@@ -41,6 +42,13 @@ builder.Services.AddOptions<KestrelServerOptions>()
 builder.Services.AddOptions<FormOptions>()
     .Configure<IOptions<UploadOptions>>((form, uploads) =>
         form.MultipartBodyLengthLimit = uploads.Value.MaxBytes + UploadOptions.MultipartOverheadBytes);
+
+builder.Services.AddOptions<SasOptions>()
+    .BindConfiguration(SasOptions.SectionName)
+    .ValidateDataAnnotations()
+    .ValidateOnStart();
+
+builder.Services.AddSingleton(TimeProvider.System);
 
 builder.Services.AddProblemDetails();
 
