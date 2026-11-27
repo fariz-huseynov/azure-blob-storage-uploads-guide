@@ -20,17 +20,7 @@ builder.Services.AddOptions<StorageOptions>()
 
 // One BlobServiceClient for the whole app: Azure SDK clients are thread-safe
 // and reuse their HTTP connections, so they are registered as singletons.
-builder.Services.AddAzureClients(clients =>
-{
-    // Retry policy and timeouts for every Azure client, from the AzureDefaults section.
-    clients.ConfigureDefaults(builder.Configuration.GetSection("AzureDefaults"));
-
-    var storage = builder.Configuration.GetSection("Storage:Service");
-    clients.AddBlobServiceClient(storage);
-    // Must match the worker: messages are Base64-encoded, as Azure Functions expects.
-    clients.AddQueueServiceClient(storage)
-        .ConfigureOptions(o => o.MessageEncoding = QueueMessageEncoding.Base64);
-});
+builder.Services.AddAzureClients(clients => clients.AddStorageClients(builder.Configuration));
 
 builder.Services.AddSingleton(sp =>
 {

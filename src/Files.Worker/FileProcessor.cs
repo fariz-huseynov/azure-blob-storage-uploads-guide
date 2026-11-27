@@ -27,8 +27,12 @@ public sealed class FileProcessor(
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
-        await _queue.CreateIfNotExistsAsync(cancellationToken: stoppingToken);
-        await _poisonQueue.CreateIfNotExistsAsync(cancellationToken: stoppingToken);
+        if (_options.CreateQueuesIfMissing)
+        {
+            await _queue.CreateIfNotExistsAsync(cancellationToken: stoppingToken);
+            await _poisonQueue.CreateIfNotExistsAsync(cancellationToken: stoppingToken);
+        }
+
         logger.LogInformation("Listening on queue {Queue} (max {MaxAttempts} attempts, then {PoisonQueue})",
             _queue.Name, _options.MaxAttempts, _poisonQueue.Name);
 

@@ -1,5 +1,6 @@
 using Azure.Storage.Blobs;
 using Azure.Storage.Queues;
+using Microsoft.Extensions.Options;
 
 namespace Files.Api.Storage;
 
@@ -8,10 +9,13 @@ namespace Files.Api.Storage;
 public sealed class StorageInitializer(
     BlobContainerClient container,
     QueueClient queue,
+    IOptions<StorageOptions> options,
     ILogger<StorageInitializer> logger) : IHostedService
 {
     public async Task StartAsync(CancellationToken cancellationToken)
     {
+        if (!options.Value.CreateIfMissing) return;
+
         var response = await container.CreateIfNotExistsAsync(cancellationToken: cancellationToken);
         if (response is not null)
         {

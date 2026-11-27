@@ -36,6 +36,7 @@ dotnet run --project src/Files.Worker # in a second terminal
 | 07 | Use the dequeue count to move repeatedly failing messages to a poison queue | [Handle poison messages](docs/guide/07-handle-poison-messages.md) |
 | 08 | Use `If-None-Match` and `If-Match` so concurrent writers never overwrite each other | [Prevent overwrites with ETags](docs/guide/08-prevent-overwrites-with-etags.md) |
 | 09 | Tune the SDK retry policy and add liveness and readiness checks | [Add retries and health checks](docs/guide/09-add-retries-and-health-checks.md) |
+| 10 | Switch to `DefaultAzureCredential` and user delegation SAS, and describe storage in Bicep | [Use managed identity and Bicep](docs/guide/10-use-managed-identity-and-bicep.md) |
 
 Check out any step with `git checkout step-01`.
 

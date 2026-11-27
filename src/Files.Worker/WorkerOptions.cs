@@ -22,4 +22,8 @@ public sealed class WorkerOptions
     // After this many failed attempts a message moves to the poison queue.
     [Range(1, 100)]
     public int MaxAttempts { get; set; } = 5;
+
+    // True for Azurite. On Azure, Bicep creates the queues and the worker's identity
+    // can only process and send messages.
+    public bool CreateQueuesIfMissing { get; set; }
 }

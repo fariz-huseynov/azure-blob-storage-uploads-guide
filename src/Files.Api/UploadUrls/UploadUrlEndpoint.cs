@@ -8,12 +8,14 @@ namespace Files.Api.UploadUrls;
 
 public static class UploadUrlEndpoint
 {
-    public static Results<Ok<UploadUrlResponse>, ProblemHttpResult> CreateUploadUrl(
+    public static async Task<Results<Ok<UploadUrlResponse>, ProblemHttpResult>> CreateUploadUrl(
         UploadUrlRequest request,
+        BlobServiceClient blobService,
         BlobContainerClient container,
         IOptions<UploadOptions> uploads,
         IOptions<SasOptions> sasOptions,
-        TimeProvider time)
+        TimeProvider time,
+        CancellationToken ct)
     {
         if (string.IsNullOrWhiteSpace(request.FileName))
         {
@@ -28,15 +30,9 @@ public static class UploadUrlEndpoint
         var id = Guid.CreateVersion7();
         var blob = container.GetBlobClient(BlobNames.Create(id, request.FileName));
 
-        // Signing a service SAS needs the account key, which only a key-based client has.
-        if (!blob.CanGenerateSasUri)
-        {
-            return FileEndpoints.Problem(StatusCodes.Status500InternalServerError, "Upload URLs unavailable",
-                "The storage client cannot sign SAS URLs.");
-        }
-
         var sas = sasOptions.Value;
         var now = time.GetUtcNow();
+        var startsOn = now - sas.ClockSkew;
         var expiresOn = now + sas.ValidFor;
 
         // Least privilege: create and write this one blob, nothing else, for a few minutes.
@@ -45,9 +41,27 @@ public static class UploadUrlEndpoint
             BlobContainerName = container.Name,
             BlobName = blob.Name,
             Resource = "b",
-            StartsOn = now - sas.ClockSkew,
+            StartsOn = startsOn,
             Protocol = blob.Uri.Scheme == Uri.UriSchemeHttps ? SasProtocol.Https : SasProtocol.HttpsAndHttp,
         };
+
+        Uri uploadUrl;
+        if (blob.CanGenerateSasUri)
+        {
+            // Key-based client (Azurite): a service SAS signed with the account key.
+            uploadUrl = blob.GenerateSasUri(builder);
+        }
+        else
+        {
+            // Entra ID client (Azure): ask storage for a user delegation key, valid only for this
+            // SAS's lifetime, and sign with it. Needs generateUserDelegationKey, which
+            // Storage Blob Data Contributor includes.
+            var key = await blobService.GetUserDelegationKeyAsync(startsOn, expiresOn, ct);
+            uploadUrl = new BlobUriBuilder(blob.Uri)
+            {
+                Sas = builder.ToSasQueryParameters(key.Value, blobService.AccountName),
+            }.ToUri();
+        }
 
         var headers = new Dictionary<string, string>
         {
@@ -58,6 +72,6 @@ public static class UploadUrlEndpoint
             ["If-None-Match"] = "*",
         };
 
-        return TypedResults.Ok(new UploadUrlResponse(id, blob.GenerateSasUri(builder), expiresOn, headers));
+        return TypedResults.Ok(new UploadUrlResponse(id, uploadUrl, expiresOn, headers));
     }
 }
