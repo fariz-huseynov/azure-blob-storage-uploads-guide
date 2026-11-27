@@ -1,3 +1,4 @@
+using Azure;
 using Azure.Storage.Blobs;
 using Azure.Storage.Blobs.Models;
 using Microsoft.AspNetCore.Http.HttpResults;
@@ -18,6 +19,9 @@ public static class FileEndpoints
         // cross-site request forgery risk. Keep antiforgery on if a browser form
         // posts here with cookie authentication.
         files.MapPost("/", UploadFile).DisableAntiforgery();
+
+        files.MapGet("/{id:guid}", DownloadFile);
+        files.MapDelete("/{id:guid}", DeleteFile);
 
         return app;
     }
@@ -91,6 +95,47 @@ public static class FileEndpoints
 
         var summary = new FileSummary(id, Path.GetFileName(file.FileName), file.Length, contentType, info.LastModified);
         return TypedResults.Created($"/files/{id}", summary);
+    }
+
+    private static async Task<Results<FileStreamHttpResult, NotFound>> DownloadFile(
+        Guid id, BlobContainerClient container, CancellationToken ct)
+    {
+        var item = await container.FindFileAsync(id, ct);
+        if (item is null) return TypedResults.NotFound();
+
+        Stream content;
+        try
+        {
+            // A seekable stream that fetches the blob in chunks as it is read. With
+            // allowModifications: false it fails instead of mixing two versions of the blob.
+            content = await container.GetBlobClient(item.Name)
+                .OpenReadAsync(new BlobOpenReadOptions(allowModifications: false), ct);
+        }
+        catch (RequestFailedException ex) when (ex.Status == StatusCodes.Status404NotFound)
+        {
+            // Deleted between the lookup and the read.
+            return TypedResults.NotFound();
+        }
+
+        return TypedResults.Stream(
+            content,
+            contentType: item.Properties.ContentType ?? "application/octet-stream",
+            fileDownloadName: FileMetadata.DecodeName(item.Metadata) ?? Path.GetFileName(item.Name),
+            lastModified: item.Properties.LastModified,
+            entityTag: item.Properties.ETag is { } etag ? new EntityTagHeaderValue(etag.ToString("H")) : null,
+            enableRangeProcessing: true);
+    }
+
+    private static async Task<Results<NoContent, NotFound>> DeleteFile(
+        Guid id, BlobContainerClient container, CancellationToken ct)
+    {
+        var item = await container.FindFileAsync(id, ct);
+        if (item is null) return TypedResults.NotFound();
+
+        var deleted = await container.GetBlobClient(item.Name)
+            .DeleteIfExistsAsync(DeleteSnapshotsOption.IncludeSnapshots, cancellationToken: ct);
+
+        return deleted.Value ? TypedResults.NoContent() : TypedResults.NotFound();
     }
 
     private static ProblemHttpResult Problem(int status, string title, string detail) =>
