@@ -1,0 +1,146 @@
+{
+  "slug": "azure-blob-storage-uploads-guide",
+  "owner": "fariz-huseynov",
+  "shortTitle": "Blob Storage uploads",
+  "siteName": "Azure Blob Storage uploads guide",
+  "titleSuffix": "Azure Blob Storage uploads guide",
+  "seriesPhrase": "a .NET 10 Azure Blob Storage and Queue Storage tutorial",
+  "homeTitle": "Azure Blob Storage file uploads in ASP.NET Core: a step-by-step .NET 10 tutorial",
+  "homeDescription": "Build a .NET 10 minimal API that uploads, streams and processes files with Azure Blob Storage and Queue Storage in 10 steps, running locally with Azurite.",
+  "h1": "Upload, serve and process files with Azure Blob Storage in .NET 10",
+  "lede": "Ten small steps take you from an empty folder to an API that streams uploads and downloads, hands out safe SAS URLs, and processes every file through a queue-driven worker, all running locally on Azurite. Each step is a git commit you can read, run and compare.",
+  "footer": "A step-by-step guide to Azure Blob Storage and Queue Storage with .NET 10.",
+  "description": "Step-by-step tutorial: ASP.NET Core .NET 10 file uploads to Azure Blob Storage, SAS URLs and Queue Storage processing, running locally with Azurite.",
+  "topics": [
+    "azure-blob-storage",
+    "azure-storage",
+    "azure-queue-storage",
+    "azurite",
+    "file-upload",
+    "sas-token",
+    "managed-identity",
+    "aspnetcore",
+    "minimal-api",
+    "bicep",
+    "dotnet",
+    "csharp",
+    "tutorial",
+    "step-by-step"
+  ],
+  "parts": [
+    {
+      "n": 1,
+      "name": "Part 1: Upload, serve and process files",
+      "note": "Store, stream and process files with Blob Storage and a queue-driven worker on Azurite."
+    },
+    {
+      "n": 2,
+      "name": "Part 2: Make it production-ready",
+      "note": "Handle poison messages, prevent overwrites, add retries and health checks, and switch to managed identity with Bicep."
+    }
+  ],
+  "steps": [
+    {
+      "n": "01",
+      "slug": "01-create-project",
+      "part": 1,
+      "title": "Create the project",
+      "short": "Template",
+      "summary": "Create the solution and a minimal API, and run Azurite in Docker Compose.",
+      "seoTitle": "Run Azurite in Docker for a .NET 10 Azure Storage project"
+    },
+    {
+      "n": "02",
+      "slug": "02-connect-to-blob-storage",
+      "part": 1,
+      "title": "Connect to Blob Storage",
+      "short": "Connect",
+      "summary": "Register BlobServiceClient with AddAzureClients, create the container at startup and list blobs.",
+      "seoTitle": "Connect ASP.NET Core to Azure Blob Storage with AddAzureClients"
+    },
+    {
+      "n": "03",
+      "slug": "03-upload-files",
+      "part": 1,
+      "title": "Upload files",
+      "short": "Upload",
+      "summary": "Accept multipart uploads in a minimal API, validate size and type, and stream them into a blob.",
+      "seoTitle": "Upload files to Azure Blob Storage from an ASP.NET Core minimal API"
+    },
+    {
+      "n": "04",
+      "slug": "04-download-and-delete-files",
+      "part": 1,
+      "title": "Download and delete files",
+      "short": "Download",
+      "summary": "Stream blobs back to the client with range requests and ETags, and delete them safely.",
+      "seoTitle": "Stream file downloads from Azure Blob Storage in ASP.NET Core"
+    },
+    {
+      "n": "05",
+      "slug": "05-upload-with-sas-url",
+      "part": 1,
+      "title": "Upload directly with a SAS URL",
+      "short": "SAS",
+      "summary": "Issue a short-lived, write-only SAS URL so clients upload straight to Blob Storage.",
+      "seoTitle": "Generate a SAS URL for direct uploads to Azure Blob Storage in .NET"
+    },
+    {
+      "n": "06",
+      "slug": "06-process-uploads-with-a-queue",
+      "part": 1,
+      "title": "Process uploads with a queue",
+      "short": "Queue",
+      "summary": "Send a message to Azure Queue Storage after each upload and process it in a worker service.",
+      "seoTitle": "Process Azure Queue Storage messages with a .NET worker service"
+    },
+    {
+      "n": "07",
+      "slug": "07-handle-poison-messages",
+      "part": 2,
+      "title": "Handle poison messages",
+      "short": "Poison",
+      "summary": "Use the dequeue count to move repeatedly failing messages to a poison queue.",
+      "seoTitle": "Handle poison messages in Azure Queue Storage with .NET"
+    },
+    {
+      "n": "08",
+      "slug": "08-prevent-overwrites-with-etags",
+      "part": 2,
+      "title": "Prevent overwrites with ETags",
+      "short": "ETags",
+      "summary": "Use If-None-Match and If-Match conditions so concurrent writers never overwrite each other.",
+      "seoTitle": "Optimistic concurrency with ETags in Azure Blob Storage .NET"
+    },
+    {
+      "n": "09",
+      "slug": "09-add-retries-and-health-checks",
+      "part": 2,
+      "title": "Add retries and health checks",
+      "short": "Health",
+      "summary": "Tune the Azure SDK retry policy and add liveness and readiness checks for blobs and queues.",
+      "seoTitle": "Azure Storage retry policy and health checks in ASP.NET Core"
+    },
+    {
+      "n": "10",
+      "slug": "10-use-managed-identity-and-bicep",
+      "part": 2,
+      "title": "Use managed identity and Bicep",
+      "short": "Identity",
+      "summary": "Switch to DefaultAzureCredential and user delegation SAS, and describe the storage account in Bicep.",
+      "seoTitle": "Azure Blob Storage with managed identity, RBAC and Bicep in .NET"
+    }
+  ],
+  "extraPages": [
+    {
+      "path": "guide/testing-locally.md",
+      "title": "Testing locally",
+      "description": "A checklist to test every upload, download, SAS and queue feature locally against Azurite."
+    },
+    {
+      "path": "guide/troubleshooting.md",
+      "title": "Troubleshooting",
+      "description": "Common Azure Blob Storage, Queue Storage and Azurite errors in .NET, what they mean and how to fix them."
+    }
+  ]
+}

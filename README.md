@@ -1,0 +1,35 @@
+# Azure Blob Storage file uploads in ASP.NET Core (.NET 10), step by step
+
+[![.NET 10](https://img.shields.io/badge/.NET-10-512BD4)](https://dotnet.microsoft.com/download/dotnet/10.0)
+[![Guide website](https://img.shields.io/badge/guide-website-0f3b6e)](https://fariz-huseynov.github.io/azure-blob-storage-uploads-guide/)
+[![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
+
+Build an ASP.NET Core minimal API in .NET 10 that uploads, lists, streams and deletes files in
+**Azure Blob Storage**, hands out short-lived **SAS URLs** for direct uploads, and processes every
+file through **Azure Queue Storage** with a worker service. Everything runs locally on
+**Azurite**, the official Azure Storage emulator, in Docker. Each step is one git commit and tag.
+
+**[Read it as a website](https://fariz-huseynov.github.io/azure-blob-storage-uploads-guide/)**
+
+## Quick start
+
+Prerequisites: [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0) and Docker.
+
+```bash
+git clone https://github.com/fariz-huseynov/azure-blob-storage-uploads-guide.git
+cd azure-blob-storage-uploads-guide
+docker compose up -d                  # Azurite: blob 10000, queue 10001
+dotnet run --project src/Files.Api    # http://localhost:5080
+```
+
+## Steps
+
+| Step | What you do | Guide |
+|---|---|---|
+| 01 | Create the solution and a minimal API, and run Azurite in Docker Compose | [Create the project](docs/guide/01-create-project.md) |
+
+Check out any step with `git checkout step-01`.
+
+## License
+
+[MIT](LICENSE)

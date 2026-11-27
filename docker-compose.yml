@@ -1,0 +1,21 @@
+services:
+  azurite:
+    # Pinned so a new Azurite release never changes behaviour under you.
+    image: mcr.microsoft.com/azure-storage/azurite:3.38.0
+    container_name: azurite
+    command: >
+      azurite --blobHost 0.0.0.0 --queueHost 0.0.0.0 --tableHost 0.0.0.0
+      --location /data
+    ports:
+      - "10000:10000" # Blob service
+      - "10001:10001" # Queue service
+    volumes:
+      - azurite-data:/data
+    healthcheck:
+      test: ["CMD-SHELL", "nc -z 127.0.0.1 10000 && nc -z 127.0.0.1 10001"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+volumes:
+  azurite-data:
