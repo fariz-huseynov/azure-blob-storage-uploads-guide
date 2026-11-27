@@ -209,6 +209,10 @@ curl -F "file=@./sample.pdf;type=application/pdf;filename=invoice.pdf" http://lo
 {"id":"01a21c4d-5b2d-776b-b491-8230d60df2c6","fileName":"invoice.pdf","size":446,"contentType":"application/pdf","lastModified":"2026-11-27T09:19:21+00:00","status":"pending","sha256":null}
 ```
 
+Opened in a browser while the worker is stopped, `http://localhost:5080/files` shows every new file as `pending`:
+
+![GET /files in a browser: two files, invoice-2026-11.pdf and meeting-notes.txt, both with status pending and sha256 null](./images/files-list-pending.png)
+
 Within two seconds the worker logs:
 
 ```text
@@ -223,6 +227,10 @@ info: Files.Worker.FileProcessor[0]
 ```json
 {"id":"01a21c4d-5b2d-776b-b491-8230d60df2c6","fileName":"invoice.pdf", ... ,"status":"processed","sha256":"f72557799f5cfe037fe9934106a524d395b0f9276357f57883489613ab5706de"}
 ```
+
+After the worker has run, the same list shows both files processed, each with its checksum:
+
+![GET /files in a browser: both files now have status processed and a 64-character sha256 value](./images/files-list-processed.png)
 
 Compare with a local checksum; the values match:
 

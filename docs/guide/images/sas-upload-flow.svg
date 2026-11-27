@@ -1,0 +1,62 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 820 400" width="820" height="400" role="img" aria-labelledby="t d">
+  <title id="t">Direct upload with a SAS URL</title>
+  <desc id="d">The client asks Files.Api for an upload URL. The API checks the content type, picks a blob name and signs a write-only SAS valid for ten minutes. The client then PUTs the file straight to Blob Storage, which checks the signature, permissions and expiry and answers 201 Created.</desc>
+  <style>
+    .bg { fill: #f6f8fb; }
+    .head { fill: #ffffff; stroke: #4a6a8f; stroke-width: 1.6; }
+    .life { stroke: #8aa2bd; stroke-width: 1.4; stroke-dasharray: 4 5; }
+    .t { font: 600 15px system-ui, -apple-system, 'Segoe UI', sans-serif; fill: #102a43; }
+    .m { font: 12.5px ui-monospace, Menlo, monospace; fill: #102a43; }
+    .e { font: 12.5px system-ui, -apple-system, 'Segoe UI', sans-serif; fill: #4a6079; }
+    .a { stroke: #334e68; stroke-width: 1.6; fill: none; marker-end: url(#arr); }
+    .r { stroke: #1a7f37; stroke-width: 1.6; fill: none; stroke-dasharray: 6 4; marker-end: url(#arrg); }
+    .note { fill: #eef5ff; stroke: #2f6fb3; stroke-width: 1.2; }
+    .ah { fill: #334e68; } .ag { fill: #1a7f37; }
+    @media (prefers-color-scheme: dark) {
+      .bg { fill: #0f1b2b; }
+      .head { fill: #16263a; stroke: #8fb3db; }
+      .life { stroke: #4f6b8a; }
+      .t, .m { fill: #eaf2ff; } .e { fill: #a9c6ea; }
+      .a { stroke: #c7d7ea; } .ah { fill: #c7d7ea; }
+      .r { stroke: #5fe0a0; } .ag { fill: #5fe0a0; }
+      .note { fill: #132c4a; stroke: #5fb0ff; }
+    }
+  </style>
+  <defs>
+    <marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="ah" d="M0 0L10 5L0 10z"/></marker>
+    <marker id="arrg" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="ag" d="M0 0L10 5L0 10z"/></marker>
+  </defs>
+  <rect class="bg" width="820" height="400" rx="12"/>
+
+  <rect class="head" x="40" y="20" width="160" height="44" rx="10"/>
+  <text class="t" x="120" y="48" text-anchor="middle">Client</text>
+  <rect class="head" x="330" y="20" width="160" height="44" rx="10"/>
+  <text class="t" x="410" y="48" text-anchor="middle">Files.Api</text>
+  <rect class="head" x="620" y="20" width="160" height="44" rx="10"/>
+  <text class="t" x="700" y="48" text-anchor="middle">Blob Storage</text>
+  <line class="life" x1="120" y1="64" x2="120" y2="384"/>
+  <line class="life" x1="410" y1="64" x2="410" y2="384"/>
+  <line class="life" x1="700" y1="64" x2="700" y2="384"/>
+
+  <text class="m" x="132" y="94">POST /files/upload-url</text>
+  <text class="e" x="132" y="110">{ fileName, contentType }</text>
+  <path class="a" d="M120 118 L 406 118"/>
+
+  <rect class="note" x="424" y="134" width="250" height="70" rx="8"/>
+  <text class="e" x="436" y="154">content type allowed?</text>
+  <text class="e" x="436" y="172">blob name = {id}/{safe-name}</text>
+  <text class="e" x="436" y="190">sign SAS: create + write, 10 min</text>
+
+  <text class="m" x="132" y="226">200 { uploadUrl, requiredHeaders }</text>
+  <path class="r" d="M406 236 L 124 236"/>
+
+  <text class="m" x="132" y="270">PUT uploadUrl   (the file bytes)</text>
+  <text class="e" x="132" y="286">x-ms-blob-type: BlockBlob · x-ms-blob-content-type</text>
+  <path class="a" d="M120 296 L 696 296"/>
+
+  <rect class="note" x="504" y="310" width="182" height="40" rx="8"/>
+  <text class="e" x="516" y="334">signature, sp=cw, expiry ✓</text>
+
+  <text class="m" x="132" y="362">201 Created</text>
+  <path class="r" d="M696 372 L 124 372"/>
+</svg>

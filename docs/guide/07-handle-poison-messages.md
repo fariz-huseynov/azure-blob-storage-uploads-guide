@@ -190,6 +190,8 @@ open **Queues › files-uploaded-poison**.
 
 ## Why it works
 
+![Flow: a received message is hidden for the visibility timeout; success deletes it, a failure makes it visible again with a higher dequeue count, and at MaxAttempts it moves to the poison queue](./images/queue-retry-poison.svg)
+
 **Why failed messages come back.** A message is only removed when the worker deletes it. When
 processing throws, the worker does nothing, so the message becomes visible again after the visibility
 timeout and the next receive returns it. That is exactly right for **transient** failures: a timeout, a

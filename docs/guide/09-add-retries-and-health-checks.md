@@ -144,6 +144,8 @@ Cache-Control: no-store, no-cache
 {"status":"Healthy","checks":{"blob":{"status":"Healthy","description":null},"queue":{"status":"Healthy","description":null}}}
 ```
 
+![GET /health/ready in a browser: status Healthy, with the blob and queue checks both Healthy](./images/health-ready.png)
+
 `curl http://localhost:5080/health/live` answers `200 Healthy` as plain text. Now simulate an outage:
 
 ```bash

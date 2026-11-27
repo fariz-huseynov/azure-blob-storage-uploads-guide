@@ -175,6 +175,8 @@ The SAS can do nothing else:
 
 ## Why it works
 
+![Sequence diagram: the client asks Files.Api for an upload URL, the API signs a write-only SAS, the client PUTs the file straight to Blob Storage and gets 201 Created](./images/sas-upload-flow.svg)
+
 **Why skip the API for large files.** In step 03 every byte passes through your API: it uses your
 bandwidth, CPU and request time, and the size limit is whatever your server can afford. With a
 direct upload the API only decides *who may upload what*, and Blob Storage, which is built for

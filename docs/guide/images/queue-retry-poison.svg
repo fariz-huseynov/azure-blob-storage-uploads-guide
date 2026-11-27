@@ -1,0 +1,69 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 860 300" width="860" height="300" role="img" aria-labelledby="t d">
+  <title id="t">Queue retries and the poison queue</title>
+  <desc id="d">The worker receives a message, which hides it for the visibility timeout. On success the worker deletes it. On failure the message reappears after the timeout with a higher dequeue count. When the dequeue count reaches MaxAttempts the worker copies the message to the poison queue and deletes it from the main queue.</desc>
+  <style>
+    .bg { fill: #f6f8fb; }
+    .box { fill: #ffffff; stroke: #4a6a8f; stroke-width: 1.6; }
+    .q { fill: #f3f0ff; stroke: #6e56cf; stroke-width: 1.6; }
+    .ok { fill: #e9f7ef; stroke: #1a7f37; stroke-width: 1.6; }
+    .bad { fill: #fdeeea; stroke: #b4472f; stroke-width: 1.6; }
+    .t { font: 600 14.5px system-ui, -apple-system, 'Segoe UI', sans-serif; fill: #102a43; }
+    .s { font: 12px ui-monospace, Menlo, monospace; fill: #4a6079; }
+    .e { font: 12.5px system-ui, -apple-system, 'Segoe UI', sans-serif; fill: #334e68; }
+    .a { stroke: #334e68; stroke-width: 1.6; fill: none; marker-end: url(#arr); }
+    .ag { stroke: #1a7f37; stroke-width: 1.6; fill: none; marker-end: url(#arrg); }
+    .ar { stroke: #b4472f; stroke-width: 1.6; fill: none; marker-end: url(#arrr); }
+    .back { stroke: #6e56cf; stroke-width: 1.6; fill: none; stroke-dasharray: 6 4; marker-end: url(#arrv); }
+    .h { fill: #334e68; } .hg { fill: #1a7f37; } .hr { fill: #b4472f; } .hv { fill: #6e56cf; }
+    @media (prefers-color-scheme: dark) {
+      .bg { fill: #0f1b2b; }
+      .box { fill: #16263a; stroke: #8fb3db; }
+      .q { fill: #231d45; stroke: #9b87ff; }
+      .ok { fill: #12321f; stroke: #5fe0a0; }
+      .bad { fill: #3a1c15; stroke: #ff8f73; }
+      .t { fill: #eaf2ff; } .s { fill: #a9c6ea; } .e { fill: #c7d7ea; }
+      .a { stroke: #c7d7ea; } .h { fill: #c7d7ea; }
+      .ag { stroke: #5fe0a0; } .hg { fill: #5fe0a0; }
+      .ar { stroke: #ff8f73; } .hr { fill: #ff8f73; }
+      .back { stroke: #9b87ff; } .hv { fill: #9b87ff; }
+    }
+  </style>
+  <defs>
+    <marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="h" d="M0 0L10 5L0 10z"/></marker>
+    <marker id="arrg" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="hg" d="M0 0L10 5L0 10z"/></marker>
+    <marker id="arrr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="hr" d="M0 0L10 5L0 10z"/></marker>
+    <marker id="arrv" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="hv" d="M0 0L10 5L0 10z"/></marker>
+  </defs>
+  <rect class="bg" width="860" height="300" rx="12"/>
+
+  <rect class="q" x="24" y="110" width="170" height="74" rx="10"/>
+  <text class="t" x="40" y="138">files-uploaded</text>
+  <text class="s" x="40" y="160">message visible</text>
+
+  <rect class="box" x="250" y="110" width="190" height="74" rx="10"/>
+  <text class="t" x="266" y="138">Receive</text>
+  <text class="s" x="266" y="160">hidden for 30 s</text>
+  <text class="s" x="266" y="176">DequeueCount = n</text>
+
+  <rect class="box" x="496" y="110" width="150" height="74" rx="10"/>
+  <text class="t" x="512" y="138">Process</text>
+  <text class="s" x="512" y="160">hash, metadata</text>
+
+  <rect class="ok" x="700" y="30" width="136" height="64" rx="10"/>
+  <text class="t" x="716" y="58">Delete</text>
+  <text class="s" x="716" y="78">done</text>
+
+  <rect class="bad" x="680" y="200" width="156" height="74" rx="10"/>
+  <text class="t" x="696" y="228">Poison queue</text>
+  <text class="s" x="696" y="248">files-uploaded-</text>
+  <text class="s" x="696" y="264">poison</text>
+
+  <path class="a" d="M194 147 L 248 147"/>
+  <path class="a" d="M440 147 L 494 147"/>
+  <path class="ag" d="M646 132 C 670 120, 676 74, 698 66"/>
+  <text class="e" x="610" y="96">success</text>
+  <path class="ar" d="M646 166 C 668 176, 664 228, 678 234"/>
+  <text class="e" x="668" y="200" text-anchor="end">fails and n ≥ MaxAttempts</text>
+  <path class="back" d="M512 184 C 512 260, 110 270, 110 186"/>
+  <text class="e" x="190" y="262">fails and n &lt; MaxAttempts: not deleted, visible again after 30 s (n + 1)</text>
+</svg>

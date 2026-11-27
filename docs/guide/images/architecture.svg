@@ -1,0 +1,91 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 860 460" width="860" height="460" role="img" aria-labelledby="t d">
+  <title id="t">Architecture</title>
+  <desc id="d">A client uploads to Files.Api, which streams the file into the uploads blob container and sends a FileUploaded message to the files-uploaded queue. Files.Worker receives the message, hashes the blob and writes status and sha256 metadata. Failing messages move to files-uploaded-poison. With a SAS URL the client uploads straight to the container.</desc>
+  <style>
+    .bg { fill: #f6f8fb; }
+    .box { fill: #ffffff; stroke: #4a6a8f; stroke-width: 1.6; }
+    .store { fill: #eef5ff; stroke: #2f6fb3; stroke-width: 1.6; }
+    .frame { fill: none; stroke: #8aa2bd; stroke-width: 1.2; stroke-dasharray: 5 5; }
+    .t { font: 600 15px system-ui, -apple-system, 'Segoe UI', sans-serif; fill: #102a43; }
+    .s { font: 12px ui-monospace, Menlo, monospace; fill: #4a6079; }
+    .e { font: 12.5px system-ui, -apple-system, 'Segoe UI', sans-serif; fill: #334e68; }
+    .a { stroke: #334e68; stroke-width: 1.6; fill: none; marker-end: url(#arr); }
+    .sas { stroke: #2f6fb3; stroke-width: 1.6; fill: none; stroke-dasharray: 6 4; marker-end: url(#arrb); }
+    .poison { stroke: #b4472f; stroke-width: 1.6; fill: none; stroke-dasharray: 4 4; marker-end: url(#arrr); }
+    .head { fill: #334e68; } .headb { fill: #2f6fb3; } .headr { fill: #b4472f; }
+    .n { fill: #102a43; } .nt { font: 700 11px system-ui, sans-serif; fill: #ffffff; }
+    .nb { fill: #2f6fb3; } .nr { fill: #b4472f; }
+    @media (prefers-color-scheme: dark) {
+      .bg { fill: #0f1b2b; }
+      .box { fill: #16263a; stroke: #8fb3db; }
+      .store { fill: #132c4a; stroke: #5fb0ff; }
+      .frame { stroke: #4f6b8a; }
+      .t { fill: #eaf2ff; } .s { fill: #a9c6ea; } .e { fill: #c7d7ea; }
+      .a { stroke: #c7d7ea; } .head { fill: #c7d7ea; }
+      .sas { stroke: #5fb0ff; } .headb { fill: #5fb0ff; } .nb { fill: #3d8fe0; }
+      .poison { stroke: #ff8f73; } .headr { fill: #ff8f73; } .nr { fill: #d0603f; }
+      .n { fill: #c7d7ea; } .nt { fill: #0f1b2b; }
+    }
+  </style>
+  <defs>
+    <marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="head" d="M0 0L10 5L0 10z"/></marker>
+    <marker id="arrb" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="headb" d="M0 0L10 5L0 10z"/></marker>
+    <marker id="arrr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="headr" d="M0 0L10 5L0 10z"/></marker>
+  </defs>
+  <rect class="bg" width="860" height="460" rx="12"/>
+
+  <!-- Client -->
+  <rect class="box" x="24" y="180" width="130" height="70" rx="10"/>
+  <text class="t" x="89" y="211" text-anchor="middle">Client</text>
+  <text class="s" x="89" y="231" text-anchor="middle">curl, browser</text>
+
+  <!-- API -->
+  <rect class="box" x="230" y="100" width="200" height="96" rx="10"/>
+  <text class="t" x="250" y="128">Files.Api</text>
+  <text class="s" x="250" y="150">POST /files</text>
+  <text class="s" x="250" y="167">GET, DELETE /files/{id}</text>
+  <text class="s" x="250" y="184">POST /files/upload-url</text>
+
+  <!-- Worker -->
+  <rect class="box" x="230" y="280" width="200" height="86" rx="10"/>
+  <text class="t" x="250" y="308">Files.Worker</text>
+  <text class="s" x="250" y="330">streams blob → SHA-256</text>
+  <text class="s" x="250" y="347">sets status, sha256</text>
+
+  <!-- Storage account -->
+  <rect class="frame" x="510" y="60" width="326" height="340" rx="14"/>
+  <text class="s" x="528" y="82">Storage account (Azurite locally)</text>
+  <rect class="store" x="530" y="96" width="286" height="96" rx="10"/>
+  <text class="t" x="548" y="124">Blob container: uploads</text>
+  <text class="s" x="548" y="146">{id}/{safe-name}</text>
+  <text class="s" x="548" y="163">metadata: originalName,</text>
+  <text class="s" x="548" y="180">status, sha256</text>
+  <rect class="store" x="530" y="236" width="286" height="62" rx="10"/>
+  <text class="t" x="548" y="262">Queue: files-uploaded</text>
+  <text class="s" x="548" y="283">FileUploaded (JSON, Base64)</text>
+  <rect class="store" x="530" y="320" width="286" height="62" rx="10"/>
+  <text class="t" x="548" y="346">Queue: files-uploaded-poison</text>
+  <text class="s" x="548" y="367">failed after MaxAttempts</text>
+
+  <!-- Arrows -->
+  <path class="a" d="M154 205 C 190 195, 200 160, 228 152"/>
+  <path class="a" d="M430 136 L 528 136"/>
+  <path class="a" d="M430 182 C 480 190, 480 258, 528 262"/>
+  <path class="a" d="M528 280 C 480 282, 470 312, 432 316"/>
+  <path class="a" d="M432 334 C 500 330, 470 190, 528 180"/>
+  <path class="poison" d="M432 356 C 470 362, 490 354, 528 352"/>
+  <path class="sas" d="M89 180 C 89 30, 700 10, 800 94"/>
+
+  <!-- Numbered badges on the arrows -->
+  <g><circle class="n" cx="196" cy="180" r="10"/><text class="nt" x="196" y="184" text-anchor="middle">1</text></g>
+  <g><circle class="n" cx="478" cy="136" r="10"/><text class="nt" x="478" y="140" text-anchor="middle">2</text></g>
+  <g><circle class="n" cx="474" cy="210" r="10"/><text class="nt" x="474" y="214" text-anchor="middle">3</text></g>
+  <g><circle class="n" cx="470" cy="300" r="10"/><text class="nt" x="470" y="304" text-anchor="middle">4</text></g>
+  <g><circle class="n" cx="497" cy="240" r="10"/><text class="nt" x="497" y="244" text-anchor="middle">5</text></g>
+  <g><circle class="nr" cx="480" cy="358" r="10"/><text class="nt" x="480" y="362" text-anchor="middle">6</text></g>
+  <g><circle class="nb" cx="300" cy="52" r="10"/><text class="nt" x="300" y="56" text-anchor="middle">S</text></g>
+
+  <!-- Legend -->
+  <text class="e" x="24" y="420">1 upload · 2 stream into the container · 3 send FileUploaded · 4 receive · 5 hash the blob, write metadata</text>
+  <text class="e" x="24" y="442">6 after MaxAttempts failures, move to the poison queue · S upload straight to the container with a SAS URL</text>
+</svg>
