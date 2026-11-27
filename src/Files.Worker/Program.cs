@@ -1,5 +1,4 @@
 using Azure.Storage.Queues;
-using Files.Contracts;
 using Files.Worker;
 using Microsoft.Extensions.Azure;
 
@@ -16,11 +15,12 @@ builder.Services.AddAzureClients(clients =>
     clients.AddBlobServiceClient(storage);
     // Must match the API: messages are Base64-encoded, as Azure Functions expects.
     clients.AddQueueServiceClient(storage)
-        .ConfigureOptions(o => o.MessageEncoding = QueueMessageEncoding.Base64);
+        .ConfigureOptions((o, services) =>
+        {
+            o.MessageEncoding = QueueMessageEncoding.Base64;
+            UndecodableMessages.MoveToPoison(o, services);
+        });
 });
-
-builder.Services.AddSingleton(sp =>
-    sp.GetRequiredService<QueueServiceClient>().GetQueueClient(FileUploaded.QueueName));
 
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddHostedService<FileProcessor>();

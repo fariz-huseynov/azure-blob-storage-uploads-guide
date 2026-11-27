@@ -5,4 +5,7 @@
 public sealed record FileUploaded(Guid FileId, string BlobName, DateTimeOffset UploadedAt)
 {
     public const string QueueName = "files-uploaded";
+
+    // Messages that failed too often are parked here for a person to inspect.
+    public const string PoisonQueueName = "files-uploaded-poison";
 }

@@ -1,4 +1,6 @@
 using System.Security.Cryptography;
+using System.Text.Json;
+using Azure;
 using Azure.Storage.Blobs;
 using Azure.Storage.Queues;
 using Azure.Storage.Queues.Models;
@@ -8,7 +10,7 @@ using Microsoft.Extensions.Options;
 namespace Files.Worker;
 
 public sealed class FileProcessor(
-    QueueClient queue,
+    QueueServiceClient queueService,
     BlobServiceClient blobService,
     IOptions<WorkerOptions> options,
     TimeProvider time,
@@ -17,19 +19,19 @@ public sealed class FileProcessor(
     // Up to 32 messages per call is the Queue Storage maximum.
     private const int BatchSize = 16;
 
-    // A received message stays invisible to other readers for this long. If the worker
-    // crashes before deleting it, the message reappears and is processed again.
-    private static readonly TimeSpan VisibilityTimeout = TimeSpan.FromSeconds(30);
-
-    private readonly BlobContainerClient _container =
-        blobService.GetBlobContainerClient(options.Value.ContainerName);
+    private readonly WorkerOptions _options = options.Value;
+    private readonly QueueClient _queue = queueService.GetQueueClient(FileUploaded.QueueName);
+    private readonly QueueClient _poisonQueue = queueService.GetQueueClient(FileUploaded.PoisonQueueName);
+    private readonly BlobContainerClient _container = blobService.GetBlobContainerClient(options.Value.ContainerName);
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
-        await queue.CreateIfNotExistsAsync(cancellationToken: stoppingToken);
-        logger.LogInformation("Listening on queue {Queue}", queue.Name);
+        await _queue.CreateIfNotExistsAsync(cancellationToken: stoppingToken);
+        await _poisonQueue.CreateIfNotExistsAsync(cancellationToken: stoppingToken);
+        logger.LogInformation("Listening on queue {Queue} (max {MaxAttempts} attempts, then {PoisonQueue})",
+            _queue.Name, _options.MaxAttempts, _poisonQueue.Name);
 
-        using var timer = new PeriodicTimer(options.Value.PollInterval, time);
+        using var timer = new PeriodicTimer(_options.PollInterval, time);
         do
         {
             try
@@ -39,7 +41,7 @@ public sealed class FileProcessor(
             catch (Exception ex) when (ex is not OperationCanceledException)
             {
                 // Storage briefly unreachable: log and try again on the next tick.
-                logger.LogError(ex, "Polling {Queue} failed", queue.Name);
+                logger.LogError(ex, "Polling {Queue} failed", _queue.Name);
             }
         }
         while (await timer.WaitForNextTickAsync(stoppingToken));
@@ -49,7 +51,7 @@ public sealed class FileProcessor(
     {
         while (true)
         {
-            QueueMessage[] messages = await queue.ReceiveMessagesAsync(BatchSize, VisibilityTimeout, ct);
+            QueueMessage[] messages = await _queue.ReceiveMessagesAsync(BatchSize, _options.VisibilityTimeout, ct);
             if (messages.Length == 0) return;
 
             foreach (var message in messages)
@@ -61,27 +63,56 @@ public sealed class FileProcessor(
 
     private async Task HandleAsync(QueueMessage message, CancellationToken ct)
     {
+        FileUploaded? uploaded;
         try
         {
-            var uploaded = message.Body.ToObjectFromJson<FileUploaded>()
-                ?? throw new InvalidOperationException("Empty message body.");
+            uploaded = message.Body.ToObjectFromJson<FileUploaded>();
+        }
+        catch (JsonException)
+        {
+            uploaded = null;
+        }
 
-            var sha256 = await ProcessAsync(uploaded, ct);
-            await queue.DeleteMessageAsync(message.MessageId, message.PopReceipt, ct);
+        if (uploaded is null)
+        {
+            // Retrying cannot fix a message we cannot read.
+            await MoveToPoisonAsync(message, "unreadable message body", ct);
+            return;
+        }
 
-            logger.LogInformation("Processed {BlobName}: sha256 {Sha256}", uploaded.BlobName, sha256);
+        try
+        {
+            var outcome = await ProcessAsync(uploaded, ct);
+            await _queue.DeleteMessageAsync(message.MessageId, message.PopReceipt, ct);
+            logger.LogInformation("{Outcome} {BlobName}", outcome, uploaded.BlobName);
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
+            // Storage errors carry a status and code (e.g. "404 BlobNotFound"); HEAD requests have no message body.
+            var error = ex is RequestFailedException storage ? $"{storage.Status} {storage.ErrorCode}" : ex.Message;
+
+            if (message.DequeueCount >= _options.MaxAttempts)
+            {
+                await MoveToPoisonAsync(message, error, ct);
+                return;
+            }
+
             // Not deleted: the message becomes visible again after the visibility timeout.
-            logger.LogWarning(ex, "Message {MessageId} failed (attempt {DequeueCount})",
-                message.MessageId, message.DequeueCount);
+            logger.LogWarning("Attempt {DequeueCount}/{MaxAttempts} for {BlobName} failed: {Error}",
+                message.DequeueCount, _options.MaxAttempts, uploaded.BlobName, error);
         }
     }
 
     private async Task<string> ProcessAsync(FileUploaded uploaded, CancellationToken ct)
     {
         var blob = _container.GetBlobClient(uploaded.BlobName);
+        var properties = (await blob.GetPropertiesAsync(cancellationToken: ct)).Value;
+
+        // At-least-once delivery means the same message can arrive twice: the second time is a no-op.
+        if (properties.Metadata.TryGetValue(FileStatus.MetadataKey, out var status) && status == FileStatus.Processed)
+        {
+            return "Already processed";
+        }
 
         // Stream the blob through the hash: memory use stays small whatever the file size.
         string sha256;
@@ -91,14 +122,23 @@ public sealed class FileProcessor(
         }
 
         // SetMetadata replaces all metadata, so start from what the blob already has.
-        var properties = await blob.GetPropertiesAsync(cancellationToken: ct);
-        var metadata = new Dictionary<string, string>(properties.Value.Metadata, StringComparer.OrdinalIgnoreCase)
+        var metadata = new Dictionary<string, string>(properties.Metadata, StringComparer.OrdinalIgnoreCase)
         {
             [FileStatus.MetadataKey] = FileStatus.Processed,
             [FileStatus.Sha256MetadataKey] = sha256,
         };
         await blob.SetMetadataAsync(metadata, cancellationToken: ct);
 
-        return sha256;
+        return $"Processed (sha256 {sha256})";
+    }
+
+    private async Task MoveToPoisonAsync(QueueMessage message, string reason, CancellationToken ct)
+    {
+        // Send first, then delete: a crash in between leaves a duplicate, never a lost message.
+        await _poisonQueue.SendMessageAsync(message.Body, cancellationToken: ct);
+        await _queue.DeleteMessageAsync(message.MessageId, message.PopReceipt, ct);
+
+        logger.LogError("Moved message {MessageId} to {PoisonQueue} after {DequeueCount} attempt(s): {Reason}",
+            message.MessageId, _poisonQueue.Name, message.DequeueCount, reason);
     }
 }
