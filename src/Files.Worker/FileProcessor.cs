@@ -2,6 +2,7 @@ using System.Security.Cryptography;
 using System.Text.Json;
 using Azure;
 using Azure.Storage.Blobs;
+using Azure.Storage.Blobs.Models;
 using Azure.Storage.Queues;
 using Azure.Storage.Queues.Models;
 using Files.Contracts;
@@ -116,7 +117,12 @@ public sealed class FileProcessor(
 
         // Stream the blob through the hash: memory use stays small whatever the file size.
         string sha256;
-        await using (var stream = await blob.OpenReadAsync(cancellationToken: ct))
+        // Read exactly the version whose properties we just fetched.
+        var readOptions = new BlobOpenReadOptions(allowModifications: false)
+        {
+            Conditions = new BlobRequestConditions { IfMatch = properties.ETag },
+        };
+        await using (var stream = await blob.OpenReadAsync(readOptions, ct))
         {
             sha256 = Convert.ToHexStringLower(await SHA256.HashDataAsync(stream, ct));
         }
@@ -127,7 +133,9 @@ public sealed class FileProcessor(
             [FileStatus.MetadataKey] = FileStatus.Processed,
             [FileStatus.Sha256MetadataKey] = sha256,
         };
-        await blob.SetMetadataAsync(metadata, cancellationToken: ct);
+        // Only if the blob is still the version we hashed. If it changed meanwhile, storage answers
+        // 412, the message is retried, and the next attempt hashes the new content.
+        await blob.SetMetadataAsync(metadata, new BlobRequestConditions { IfMatch = properties.ETag }, ct);
 
         return $"Processed (sha256 {sha256})";
     }

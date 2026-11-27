@@ -34,6 +34,7 @@ dotnet run --project src/Files.Worker # in a second terminal
 | 05 | Issue a short-lived, write-only SAS URL so clients upload straight to Blob Storage | [Upload directly with a SAS URL](docs/guide/05-upload-with-sas-url.md) |
 | 06 | Send a queue message after each upload and process it in a worker service | [Process uploads with a queue](docs/guide/06-process-uploads-with-a-queue.md) |
 | 07 | Use the dequeue count to move repeatedly failing messages to a poison queue | [Handle poison messages](docs/guide/07-handle-poison-messages.md) |
+| 08 | Use `If-None-Match` and `If-Match` so concurrent writers never overwrite each other | [Prevent overwrites with ETags](docs/guide/08-prevent-overwrites-with-etags.md) |
 
 Check out any step with `git checkout step-01`.
 

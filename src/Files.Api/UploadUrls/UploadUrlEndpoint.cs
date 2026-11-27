@@ -54,6 +54,8 @@ public static class UploadUrlEndpoint
             ["x-ms-blob-type"] = "BlockBlob",
             ["x-ms-blob-content-type"] = contentType,
             [$"x-ms-meta-{FileMetadata.OriginalName}"] = FileMetadata.EncodeName(request.FileName),
+            // Create only: a second PUT with the same URL gets 409 instead of replacing the file.
+            ["If-None-Match"] = "*",
         };
 
         return TypedResults.Ok(new UploadUrlResponse(id, blob.GenerateSasUri(builder), expiresOn, headers));

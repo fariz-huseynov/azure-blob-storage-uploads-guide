@@ -5,6 +5,7 @@ using Azure.Storage.Queues;
 using Files.Api.UploadUrls;
 using Files.Contracts;
 using Microsoft.AspNetCore.Http.HttpResults;
+using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Options;
 using Microsoft.Net.Http.Headers;
 
@@ -58,6 +59,7 @@ public static class FileEndpoints
         IOptions<UploadOptions> options,
         TimeProvider time,
         ILoggerFactory loggerFactory,
+        HttpResponse response,
         CancellationToken ct)
     {
         var limits = options.Value;
@@ -82,8 +84,9 @@ public static class FileEndpoints
         var blob = container.GetBlobClient(BlobNames.Create(id, file.FileName));
 
         BlobContentInfo info;
-        await using (var stream = file.OpenReadStream())
+        try
         {
+            await using var stream = file.OpenReadStream();
             info = await blob.UploadAsync(stream, new BlobUploadOptions
             {
                 HttpHeaders = new BlobHttpHeaders { ContentType = contentType },
@@ -92,7 +95,14 @@ public static class FileEndpoints
                     [FileMetadata.OriginalName] = FileMetadata.EncodeName(file.FileName),
                     [FileStatus.MetadataKey] = FileStatus.Pending,
                 },
+                // "Only if no blob has this name": storage checks it atomically, so two writers
+                // can never silently replace each other's file.
+                Conditions = new BlobRequestConditions { IfNoneMatch = ETag.All },
             }, ct);
+        }
+        catch (RequestFailedException ex) when (ex.ErrorCode == BlobErrorCode.BlobAlreadyExists)
+        {
+            return Problem(StatusCodes.Status409Conflict, "File already exists", "A file with this id already exists.");
         }
 
         // The blob is stored first, then announced. If sending fails the client gets a 500
@@ -102,6 +112,9 @@ public static class FileEndpoints
 
         loggerFactory.CreateLogger(typeof(FileEndpoints))
             .LogInformation("Uploaded {BlobName} ({Size} bytes, {ContentType})", blob.Name, file.Length, contentType);
+
+        // The client can send this back in If-Match to delete exactly this version.
+        response.Headers.ETag = info.ETag.ToString("H");
 
         var summary = new FileSummary(
             id, Path.GetFileName(file.FileName), file.Length, contentType, info.LastModified, FileStatus.Pending, null);
@@ -137,16 +150,30 @@ public static class FileEndpoints
             enableRangeProcessing: true);
     }
 
-    private static async Task<Results<NoContent, NotFound>> DeleteFile(
-        Guid id, BlobContainerClient container, CancellationToken ct)
+    private static async Task<Results<NoContent, NotFound, ProblemHttpResult>> DeleteFile(
+        Guid id,
+        [FromHeader(Name = "If-Match")] string? ifMatch,
+        BlobContainerClient container,
+        CancellationToken ct)
     {
         var item = await container.FindFileAsync(id, ct);
         if (item is null) return TypedResults.NotFound();
 
-        var deleted = await container.GetBlobClient(item.Name)
-            .DeleteIfExistsAsync(DeleteSnapshotsOption.IncludeSnapshots, cancellationToken: ct);
+        // With If-Match, storage deletes the blob only if it is still the version the client saw.
+        var conditions = ifMatch is null ? null : new BlobRequestConditions { IfMatch = new ETag(ifMatch) };
 
-        return deleted.Value ? TypedResults.NoContent() : TypedResults.NotFound();
+        try
+        {
+            var deleted = await container.GetBlobClient(item.Name)
+                .DeleteIfExistsAsync(DeleteSnapshotsOption.IncludeSnapshots, conditions, ct);
+
+            return deleted.Value ? TypedResults.NoContent() : TypedResults.NotFound();
+        }
+        catch (RequestFailedException ex) when (ex.Status == StatusCodes.Status412PreconditionFailed)
+        {
+            return Problem(StatusCodes.Status412PreconditionFailed, "File changed",
+                "The file was modified after you read it. Get it again and retry with the new ETag.");
+        }
     }
 
     internal static ProblemHttpResult UnsupportedType(UploadOptions limits) =>
