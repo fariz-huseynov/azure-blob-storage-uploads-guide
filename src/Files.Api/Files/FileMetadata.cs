@@ -9,7 +9,8 @@ public static class FileMetadata
     public static string EncodeName(string fileName) => Uri.EscapeDataString(Path.GetFileName(fileName));
 
     public static string? DecodeName(IDictionary<string, string>? metadata) =>
-        metadata is not null && metadata.TryGetValue(OriginalName, out var value)
-            ? Uri.UnescapeDataString(value)
-            : null;
+        Get(metadata, OriginalName) is { } value ? Uri.UnescapeDataString(value) : null;
+
+    public static string? Get(IDictionary<string, string>? metadata, string key) =>
+        metadata is not null && metadata.TryGetValue(key, out var value) ? value : null;
 }

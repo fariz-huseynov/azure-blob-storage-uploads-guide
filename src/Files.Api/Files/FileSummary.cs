@@ -5,4 +5,6 @@ public sealed record FileSummary(
     string FileName,
     long? Size,
     string? ContentType,
-    DateTimeOffset? LastModified);
+    DateTimeOffset? LastModified,
+    string Status,
+    string? Sha256);

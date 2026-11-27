@@ -1,7 +1,9 @@
 using Azure;
 using Azure.Storage.Blobs;
 using Azure.Storage.Blobs.Models;
+using Azure.Storage.Queues;
 using Files.Api.UploadUrls;
+using Files.Contracts;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.Extensions.Options;
 using Microsoft.Net.Http.Headers;
@@ -41,7 +43,9 @@ public static class FileEndpoints
                 FileMetadata.DecodeName(blob.Metadata) ?? Path.GetFileName(blob.Name),
                 blob.Properties.ContentLength,
                 blob.Properties.ContentType,
-                blob.Properties.LastModified));
+                blob.Properties.LastModified,
+                FileMetadata.Get(blob.Metadata, FileStatus.MetadataKey) ?? FileStatus.Pending,
+                FileMetadata.Get(blob.Metadata, FileStatus.Sha256MetadataKey)));
         }
 
         return TypedResults.Ok(result);
@@ -50,7 +54,9 @@ public static class FileEndpoints
     private static async Task<Results<Created<FileSummary>, ProblemHttpResult>> UploadFile(
         IFormFile file,
         BlobContainerClient container,
+        QueueClient queue,
         IOptions<UploadOptions> options,
+        TimeProvider time,
         ILoggerFactory loggerFactory,
         CancellationToken ct)
     {
@@ -84,14 +90,21 @@ public static class FileEndpoints
                 Metadata = new Dictionary<string, string>
                 {
                     [FileMetadata.OriginalName] = FileMetadata.EncodeName(file.FileName),
+                    [FileStatus.MetadataKey] = FileStatus.Pending,
                 },
             }, ct);
         }
 
+        // The blob is stored first, then announced. If sending fails the client gets a 500
+        // and the file stays "pending"; the reverse order could announce a file that never arrived.
+        var message = new FileUploaded(id, blob.Name, time.GetUtcNow());
+        await queue.SendMessageAsync(BinaryData.FromObjectAsJson(message), cancellationToken: ct);
+
         loggerFactory.CreateLogger(typeof(FileEndpoints))
             .LogInformation("Uploaded {BlobName} ({Size} bytes, {ContentType})", blob.Name, file.Length, contentType);
 
-        var summary = new FileSummary(id, Path.GetFileName(file.FileName), file.Length, contentType, info.LastModified);
+        var summary = new FileSummary(
+            id, Path.GetFileName(file.FileName), file.Length, contentType, info.LastModified, FileStatus.Pending, null);
         return TypedResults.Created($"/files/{id}", summary);
     }
 

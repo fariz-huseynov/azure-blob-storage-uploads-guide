@@ -3,9 +3,11 @@ services:
     # Pinned so a new Azurite release never changes behaviour under you.
     image: mcr.microsoft.com/azure-storage/azurite:3.38.0
     container_name: azurite
+    # --skipApiVersionCheck: Azure.Storage.Queues 12.28 sends service version 2026-10-06,
+    # newer than this Azurite's queue service knows. The requests themselves work.
     command: >
       azurite --blobHost 0.0.0.0 --queueHost 0.0.0.0 --tableHost 0.0.0.0
-      --location /data
+      --location /data --skipApiVersionCheck
     ports:
       - "10000:10000" # Blob service
       - "10001:10001" # Queue service

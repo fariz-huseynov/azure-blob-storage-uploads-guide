@@ -1,11 +1,14 @@
 using Azure.Storage.Blobs;
+using Azure.Storage.Queues;
 
 namespace Files.Api.Storage;
 
-// Hosted services start before Kestrel accepts requests, so the container
-// exists before the first upload arrives.
-public sealed class StorageInitializer(BlobContainerClient container, ILogger<StorageInitializer> logger)
-    : IHostedService
+// Hosted services start before Kestrel accepts requests, so the container and the
+// queue exist before the first upload arrives.
+public sealed class StorageInitializer(
+    BlobContainerClient container,
+    QueueClient queue,
+    ILogger<StorageInitializer> logger) : IHostedService
 {
     public async Task StartAsync(CancellationToken cancellationToken)
     {
@@ -14,6 +17,8 @@ public sealed class StorageInitializer(BlobContainerClient container, ILogger<St
         {
             logger.LogInformation("Created blob container {Container}", container.Name);
         }
+
+        await queue.CreateIfNotExistsAsync(cancellationToken: cancellationToken);
     }
 
     public Task StopAsync(CancellationToken cancellationToken) => Task.CompletedTask;

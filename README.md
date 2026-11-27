@@ -20,6 +20,7 @@ git clone https://github.com/fariz-huseynov/azure-blob-storage-uploads-guide.git
 cd azure-blob-storage-uploads-guide
 docker compose up -d                  # Azurite: blob 10000, queue 10001
 dotnet run --project src/Files.Api    # http://localhost:5080
+dotnet run --project src/Files.Worker # in a second terminal
 ```
 
 ## Steps
@@ -31,6 +32,7 @@ dotnet run --project src/Files.Api    # http://localhost:5080
 | 03 | Accept multipart uploads, validate size and type, and stream them into a blob | [Upload files](docs/guide/03-upload-files.md) |
 | 04 | Stream blobs back with range requests and ETags, and delete them | [Download and delete files](docs/guide/04-download-and-delete-files.md) |
 | 05 | Issue a short-lived, write-only SAS URL so clients upload straight to Blob Storage | [Upload directly with a SAS URL](docs/guide/05-upload-with-sas-url.md) |
+| 06 | Send a queue message after each upload and process it in a worker service | [Process uploads with a queue](docs/guide/06-process-uploads-with-a-queue.md) |
 
 Check out any step with `git checkout step-01`.
 

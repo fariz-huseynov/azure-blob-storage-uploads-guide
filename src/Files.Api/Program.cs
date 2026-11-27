@@ -1,7 +1,9 @@
 using Azure.Storage.Blobs;
+using Azure.Storage.Queues;
 using Files.Api.Files;
 using Files.Api.Storage;
 using Files.Api.UploadUrls;
+using Files.Contracts;
 using Microsoft.AspNetCore.Http.Features;
 using Microsoft.AspNetCore.Server.Kestrel.Core;
 using BadHttpRequestException = Microsoft.AspNetCore.Http.BadHttpRequestException;
@@ -19,7 +21,11 @@ builder.Services.AddOptions<StorageOptions>()
 // and reuse their HTTP connections, so they are registered as singletons.
 builder.Services.AddAzureClients(clients =>
 {
-    clients.AddBlobServiceClient(builder.Configuration.GetSection("Storage:Service"));
+    var storage = builder.Configuration.GetSection("Storage:Service");
+    clients.AddBlobServiceClient(storage);
+    // Must match the worker: messages are Base64-encoded, as Azure Functions expects.
+    clients.AddQueueServiceClient(storage)
+        .ConfigureOptions(o => o.MessageEncoding = QueueMessageEncoding.Base64);
 });
 
 builder.Services.AddSingleton(sp =>
@@ -27,6 +33,8 @@ builder.Services.AddSingleton(sp =>
     var options = sp.GetRequiredService<IOptions<StorageOptions>>().Value;
     return sp.GetRequiredService<BlobServiceClient>().GetBlobContainerClient(options.ContainerName);
 });
+builder.Services.AddSingleton(sp =>
+    sp.GetRequiredService<QueueServiceClient>().GetQueueClient(FileUploaded.QueueName));
 
 builder.Services.AddHostedService<StorageInitializer>();
 

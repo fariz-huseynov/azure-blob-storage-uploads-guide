@@ -1,5 +1,7 @@
 <Solution>
   <Folder Name="/src/">
     <Project Path="src/Files.Api/Files.Api.csproj" />
+    <Project Path="src/Files.Contracts/Files.Contracts.csproj" />
+    <Project Path="src/Files.Worker/Files.Worker.csproj" />
   </Folder>
 </Solution>
