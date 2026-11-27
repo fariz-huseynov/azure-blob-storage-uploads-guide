@@ -35,6 +35,7 @@ dotnet run --project src/Files.Worker # in a second terminal
 | 06 | Send a queue message after each upload and process it in a worker service | [Process uploads with a queue](docs/guide/06-process-uploads-with-a-queue.md) |
 | 07 | Use the dequeue count to move repeatedly failing messages to a poison queue | [Handle poison messages](docs/guide/07-handle-poison-messages.md) |
 | 08 | Use `If-None-Match` and `If-Match` so concurrent writers never overwrite each other | [Prevent overwrites with ETags](docs/guide/08-prevent-overwrites-with-etags.md) |
+| 09 | Tune the SDK retry policy and add liveness and readiness checks | [Add retries and health checks](docs/guide/09-add-retries-and-health-checks.md) |
 
 Check out any step with `git checkout step-01`.
 

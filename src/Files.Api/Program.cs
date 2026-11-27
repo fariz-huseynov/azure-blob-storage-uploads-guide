@@ -1,6 +1,7 @@
 using Azure.Storage.Blobs;
 using Azure.Storage.Queues;
 using Files.Api.Files;
+using Files.Api.Health;
 using Files.Api.Storage;
 using Files.Api.UploadUrls;
 using Files.Contracts;
@@ -21,6 +22,9 @@ builder.Services.AddOptions<StorageOptions>()
 // and reuse their HTTP connections, so they are registered as singletons.
 builder.Services.AddAzureClients(clients =>
 {
+    // Retry policy and timeouts for every Azure client, from the AzureDefaults section.
+    clients.ConfigureDefaults(builder.Configuration.GetSection("AzureDefaults"));
+
     var storage = builder.Configuration.GetSection("Storage:Service");
     clients.AddBlobServiceClient(storage);
     // Must match the worker: messages are Base64-encoded, as Azure Functions expects.
@@ -58,6 +62,11 @@ builder.Services.AddOptions<SasOptions>()
 
 builder.Services.AddSingleton(TimeProvider.System);
 
+// The timeout caps a check while the SDK is still retrying an unreachable endpoint.
+builder.Services.AddHealthChecks()
+    .AddCheck<BlobContainerHealthCheck>("blob", tags: [HealthEndpoints.ReadyTag], timeout: TimeSpan.FromSeconds(5))
+    .AddCheck<QueueHealthCheck>("queue", tags: [HealthEndpoints.ReadyTag], timeout: TimeSpan.FromSeconds(5));
+
 builder.Services.AddProblemDetails();
 
 var app = builder.Build();
@@ -72,5 +81,6 @@ app.UseStatusCodePages();
 
 app.MapGet("/", () => TypedResults.Ok(new { service = "Files.Api" }));
 app.MapFileEndpoints();
+app.MapHealthEndpoints();
 
 app.Run();

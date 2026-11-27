@@ -32,17 +32,29 @@ public sealed class FileProcessor(
         logger.LogInformation("Listening on queue {Queue} (max {MaxAttempts} attempts, then {PoisonQueue})",
             _queue.Name, _options.MaxAttempts, _poisonQueue.Name);
 
+        // Log health changes once, not on every failed poll, so an outage does not flood the logs.
+        var healthy = true;
         using var timer = new PeriodicTimer(_options.PollInterval, time);
         do
         {
             try
             {
                 await DrainQueueAsync(stoppingToken);
+                if (!healthy)
+                {
+                    healthy = true;
+                    logger.LogInformation("Worker healthy: queue {Queue} reachable again", _queue.Name);
+                }
             }
             catch (Exception ex) when (ex is not OperationCanceledException)
             {
-                // Storage briefly unreachable: log and try again on the next tick.
-                logger.LogError(ex, "Polling {Queue} failed", _queue.Name);
+                // The SDK has already retried with backoff; wait for the next tick and try again.
+                if (healthy)
+                {
+                    healthy = false;
+                    logger.LogError(ex, "Worker unhealthy: polling {Queue} failed, retrying every {PollInterval}",
+                        _queue.Name, _options.PollInterval);
+                }
             }
         }
         while (await timer.WaitForNextTickAsync(stoppingToken));

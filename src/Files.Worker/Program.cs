@@ -11,6 +11,9 @@ builder.Services.AddOptions<WorkerOptions>()
 
 builder.Services.AddAzureClients(clients =>
 {
+    // Retry policy and timeouts for every Azure client, from the AzureDefaults section.
+    clients.ConfigureDefaults(builder.Configuration.GetSection("AzureDefaults"));
+
     var storage = builder.Configuration.GetSection("Storage:Service");
     clients.AddBlobServiceClient(storage);
     // Must match the API: messages are Base64-encoded, as Azure Functions expects.
