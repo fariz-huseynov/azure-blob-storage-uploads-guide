@@ -1,6 +1,9 @@
 using Azure.Storage.Blobs;
 using Files.Api.Files;
 using Files.Api.Storage;
+using Microsoft.AspNetCore.Http.Features;
+using Microsoft.AspNetCore.Server.Kestrel.Core;
+using BadHttpRequestException = Microsoft.AspNetCore.Http.BadHttpRequestException;
 using Microsoft.Extensions.Azure;
 using Microsoft.Extensions.Options;
 
@@ -26,7 +29,30 @@ builder.Services.AddSingleton(sp =>
 
 builder.Services.AddHostedService<StorageInitializer>();
 
+builder.Services.AddOptions<UploadOptions>()
+    .BindConfiguration(UploadOptions.SectionName)
+    .ValidateDataAnnotations()
+    .ValidateOnStart();
+
+// Reject oversized bodies while they stream in, before the form is buffered.
+builder.Services.AddOptions<KestrelServerOptions>()
+    .Configure<IOptions<UploadOptions>>((kestrel, uploads) =>
+        kestrel.Limits.MaxRequestBodySize = uploads.Value.MaxBytes + UploadOptions.MultipartOverheadBytes);
+builder.Services.AddOptions<FormOptions>()
+    .Configure<IOptions<UploadOptions>>((form, uploads) =>
+        form.MultipartBodyLengthLimit = uploads.Value.MaxBytes + UploadOptions.MultipartOverheadBytes);
+
+builder.Services.AddProblemDetails();
+
 var app = builder.Build();
+
+// Binding and body-size errors (missing form, body over the limit) carry their own
+// status code: answer 400 or 413 as ProblemDetails instead of a generic 500.
+app.UseExceptionHandler(new ExceptionHandlerOptions
+{
+    StatusCodeSelector = ex => ex is BadHttpRequestException bad ? bad.StatusCode : StatusCodes.Status500InternalServerError,
+});
+app.UseStatusCodePages();
 
 app.MapGet("/", () => TypedResults.Ok(new { service = "Files.Api" }));
 app.MapFileEndpoints();

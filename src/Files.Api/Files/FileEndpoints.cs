@@ -1,4 +1,8 @@
 using Azure.Storage.Blobs;
+using Azure.Storage.Blobs.Models;
+using Microsoft.AspNetCore.Http.HttpResults;
+using Microsoft.Extensions.Options;
+using Microsoft.Net.Http.Headers;
 
 namespace Files.Api.Files;
 
@@ -10,16 +14,24 @@ public static class FileEndpoints
 
         files.MapGet("/", ListFiles);
 
+        // A token-less API called by scripts and other services: no cookies, so no
+        // cross-site request forgery risk. Keep antiforgery on if a browser form
+        // posts here with cookie authentication.
+        files.MapPost("/", UploadFile).DisableAntiforgery();
+
         return app;
     }
 
-    private static async Task<IResult> ListFiles(BlobContainerClient container, CancellationToken ct)
+    private static async Task<Ok<List<FileSummary>>> ListFiles(BlobContainerClient container, CancellationToken ct)
     {
         var result = new List<FileSummary>();
-        await foreach (var blob in container.GetBlobsAsync(cancellationToken: ct))
+        await foreach (var blob in container.GetBlobsAsync(new GetBlobsOptions { Traits = BlobTraits.Metadata }, ct))
         {
+            if (!BlobNames.TryGetId(blob.Name, out var id)) continue;
+
             result.Add(new FileSummary(
-                blob.Name,
+                id,
+                FileMetadata.DecodeName(blob.Metadata) ?? Path.GetFileName(blob.Name),
                 blob.Properties.ContentLength,
                 blob.Properties.ContentType,
                 blob.Properties.LastModified));
@@ -27,4 +39,60 @@ public static class FileEndpoints
 
         return TypedResults.Ok(result);
     }
+
+    private static async Task<Results<Created<FileSummary>, ProblemHttpResult>> UploadFile(
+        IFormFile file,
+        BlobContainerClient container,
+        IOptions<UploadOptions> options,
+        ILoggerFactory loggerFactory,
+        CancellationToken ct)
+    {
+        var limits = options.Value;
+
+        if (file.Length == 0)
+        {
+            return Problem(StatusCodes.Status400BadRequest, "Empty file", "The uploaded file has no content.");
+        }
+
+        if (file.Length > limits.MaxBytes)
+        {
+            return Problem(StatusCodes.Status413PayloadTooLarge, "File too large",
+                $"The file is {file.Length} bytes; the limit is {limits.MaxBytes} bytes.");
+        }
+
+        // The declared type comes from the client. It is a filter, not proof of what the bytes are.
+        var contentType = MediaTypeHeaderValue.TryParse(file.ContentType, out var parsed)
+            ? parsed.MediaType.Value
+            : null;
+        if (contentType is null || !limits.AllowedContentTypes.Contains(contentType, StringComparer.OrdinalIgnoreCase))
+        {
+            return Problem(StatusCodes.Status415UnsupportedMediaType, "Unsupported file type",
+                $"Allowed types: {string.Join(", ", limits.AllowedContentTypes)}.");
+        }
+
+        var id = Guid.CreateVersion7();
+        var blob = container.GetBlobClient(BlobNames.Create(id, file.FileName));
+
+        BlobContentInfo info;
+        await using (var stream = file.OpenReadStream())
+        {
+            info = await blob.UploadAsync(stream, new BlobUploadOptions
+            {
+                HttpHeaders = new BlobHttpHeaders { ContentType = contentType },
+                Metadata = new Dictionary<string, string>
+                {
+                    [FileMetadata.OriginalName] = FileMetadata.EncodeName(file.FileName),
+                },
+            }, ct);
+        }
+
+        loggerFactory.CreateLogger(typeof(FileEndpoints))
+            .LogInformation("Uploaded {BlobName} ({Size} bytes, {ContentType})", blob.Name, file.Length, contentType);
+
+        var summary = new FileSummary(id, Path.GetFileName(file.FileName), file.Length, contentType, info.LastModified);
+        return TypedResults.Created($"/files/{id}", summary);
+    }
+
+    private static ProblemHttpResult Problem(int status, string title, string detail) =>
+        TypedResults.Problem(statusCode: status, title: title, detail: detail);
 }

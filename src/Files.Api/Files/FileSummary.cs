@@ -1,3 +1,8 @@
 namespace Files.Api.Files;
 
-public sealed record FileSummary(string Name, long? Size, string? ContentType, DateTimeOffset? LastModified);
+public sealed record FileSummary(
+    Guid Id,
+    string FileName,
+    long? Size,
+    string? ContentType,
+    DateTimeOffset? LastModified);

@@ -28,6 +28,7 @@ dotnet run --project src/Files.Api    # http://localhost:5080
 |---|---|---|
 | 01 | Create the solution and a minimal API, and run Azurite in Docker Compose | [Create the project](docs/guide/01-create-project.md) |
 | 02 | Register `BlobServiceClient` with `AddAzureClients`, create the container and list blobs | [Connect to Blob Storage](docs/guide/02-connect-to-blob-storage.md) |
+| 03 | Accept multipart uploads, validate size and type, and stream them into a blob | [Upload files](docs/guide/03-upload-files.md) |
 
 Check out any step with `git checkout step-01`.
 
